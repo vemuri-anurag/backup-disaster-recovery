@@ -1,0 +1,32 @@
+# Where Velero actually stores backup data: a dedicated S3 bucket
+# in a DIFFERENT AWS region from the primary production region.
+# Storing backups in the same region as the workloads they protect
+# means a region-wide AWS event takes out both the production
+# environment and the backups meant to recover it -- defeating the
+# purpose of having backups at all.
+
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: platform-velero-backups
+    prefix: production
+  config:
+    region: eu-west-2  # deliberately different from the primary
+                        # us-east-1 production region
+---
+apiVersion: velero.io/v1
+kind: VolumeSnapshotLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws
+  config:
+    region: us-east-1  # EBS snapshots must be taken in the same
+                        # region as the volumes themselves, then
+                        # Velero handles cross-region copy separately

@@ -1,0 +1,38 @@
+# Scheduled backups for the production namespace, using Velero.
+# Two separate schedules with different retention periods, since
+# "how often should we back up" and "how long should we keep
+# backups" are genuinely different questions with different
+# right answers -- frequent backups protect against losing recent
+# work, long retention protects against slowly-discovered
+# corruption or a mistake that isn't noticed for weeks.
+
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: production-daily-backup
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"  # 2am daily, outside peak traffic hours
+  template:
+    includedNamespaces:
+      - production
+    # Snapshot persistent volumes too, not just Kubernetes object
+    # state -- a backup that restores Deployments and Services but
+    # not the actual data in a database's PVC isn't a real backup
+    # for a stateful workload.
+    snapshotVolumes: true
+    ttl: 720h  # 30 days retention for daily backups
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: production-weekly-backup
+  namespace: velero
+spec:
+  schedule: "0 3 * * 0"  # 3am every Sunday
+  template:
+    includedNamespaces:
+      - production
+    snapshotVolumes: true
+    ttl: 2160h  # 90 days retention for weekly backups -- longer
+                # retention for catching slowly-discovered issues
